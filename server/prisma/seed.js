@@ -15,8 +15,11 @@ const SECCIONES_BASE = [
   'publicaciones',
   'atraccion-engagement',
   'reels',
+  'ads',
   'historias',
   'conclusiones',
+  'recomendaciones',
+  'exportar',
 ];
 const CLIENTES = [
   {
@@ -76,61 +79,11 @@ const CLIENTES = [
       },
     ],
   },
-  {
-    clave: 'mimesa',
-    nombre: 'MiMesa',
-    marcas: [
-      {
-        clave: 'mimesa',
-        nombre: 'MiMesa',
-        orden: 1,
-        aliases: ['mimesa', 'mi mesa'],
-        metaSeguidores: 30000,
-        secciones: [...SECCIONES_BASE, 'comunicaciones'],
-        tema: {
-          primary: '#193c6b',
-          secondary: '#009639',
-          accent: '#95c11f',
-          accent2: '#02afaa',
-          soft: '#e8f3cc',
-          border: '#95c11f',
-          genderMale: '#193c6b',
-          palette: ['#193c6b', '#009639', '#95c11f', '#02afaa'],
-        },
-      },
-    ],
-  },
-  {
-    clave: 'sherwin',
-    nombre: 'Sherwin Williams',
-    marcas: [
-      {
-        clave: 'sherwin-williams',
-        nombre: 'Sherwin-Williams',
-        orden: 1,
-        aliases: ['sherwin', 'sherwin-williams', 'ppv'],
-        metaSeguidores: 30000,
-        secciones: [...SECCIONES_BASE, 'competencia'],
-        tema: {
-          primary: '#0067b2',
-          secondary: '#000000',
-          accent: '#0067b2',
-          accent2: '#4a90d9',
-          soft: '#e7f3fb',
-          border: '#0067b2',
-          genderMale: '#0067b2',
-          palette: ['#0067b2', '#000000', '#4a90d9', '#9cc5e8'],
-        },
-      },
-    ],
-  },
 ];
 const USUARIOS = [
   { username: 'admin', nombre: 'Administrador', rol: Rol.ADMINISTRADOR, password: 'Admin12345!' },
   { username: 'gerente', nombre: 'Gerente General', rol: Rol.GERENTE, password: 'Gerente12345!' },
   { username: 'montalban', nombre: 'Cliente Montalbán', rol: Rol.CLIENTE, password: 'Cliente12345!', cliente: 'montalban' },
-  { username: 'mimesa', nombre: 'Cliente MiMesa', rol: Rol.CLIENTE, password: 'Cliente12345!', cliente: 'mimesa' },
-  { username: 'sherwin', nombre: 'Cliente Sherwin Williams', rol: Rol.CLIENTE, password: 'Cliente12345!', cliente: 'sherwin' },
 ];
 async function main() {
   for (const c of CLIENTES) {

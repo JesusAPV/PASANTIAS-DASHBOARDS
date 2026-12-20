@@ -3,32 +3,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sheetsFromXlsx } from './loaders.js';
 import { parseReport } from './parser.js';
-const ROOT = path.resolve(import.meta.dirname, '../../../../..');
-const LIBROS = [
-  ['papelon', 'MONTALBAN-local/MONTALBAN-local/montalban_private/papelon.xlsx'],
-  ['gella', 'MONTALBAN-local/MONTALBAN-local/montalban_private/gella.xlsx'],
-  ['dulfit', 'MONTALBAN-local/MONTALBAN-local/montalban_private/dulfit.xlsx'],
-  ['mimesa', 'MIMESA-local/MIMESA-local/mimesa_private/mimesa.xlsx'],
-  ['sherwin', 'SHERWIN/SHERWIN/sherwin_private/sherwin.xlsx'],
-];
-describe('parseReport con los libros reales', () => {
-  for (const [marca, rel] of LIBROS) {
-    const file = path.join(ROOT, rel);
-    it.skipIf(!fs.existsSync(file))(`procesa ${marca}`, () => {
+const PRIVADA = path.resolve(import.meta.dirname, '../../../../../MONTALBAN-local NOV/montalban_private');
+const LIBROS = ['papelon', 'gella', 'dulfit'].flatMap((marca) =>
+  ['07', '08', '09', '10', '11'].map((mm) => [marca, Number(mm), path.join(PRIVADA, `data_${marca}`, `${marca}_2026_${mm}.xlsx`)]),
+);
+describe('parseReport con los libros mensuales reales', () => {
+  for (const [marca, mes, file] of LIBROS) {
+    it.skipIf(!fs.existsSync(file))(`procesa ${path.basename(file)}`, () => {
       const started = performance.now();
       const report = parseReport(sheetsFromXlsx(fs.readFileSync(file)));
       const ms = performance.now() - started;
       const actual = report.meses.find((m) => m.mes === report.mesActual);
-      console.log(
-        `${marca}: mes=${report.mesActual} seguidores=${actual.seguidores} var=${actual.variacionSeguidores} meses=${report.meses.length} comp=${report.competidores.length} pubs=${report.publicaciones.length} hist=${report.historias.length} demo=${report.demografia.length} ${ms.toFixed(0)}ms`,
-        report.advertencias,
-      );
-      expect(report.mesActual).toBeGreaterThan(0);
+      expect(report.mesActual).toBe(mes);
       expect(actual.seguidores).toBeGreaterThan(0);
+      expect(actual.visualizacionesTotales).toBeGreaterThan(0);
+      expect(actual.visualizacionesPosts).toBeGreaterThanOrEqual(0);
+      expect(report.meses.filter((m) => m.visualizacionesTotales !== undefined)).toHaveLength(1);
       expect(report.demografia.length).toBe(10);
-      // MIMESA no tiene competidores en Metricool (su dashboard omite la sección).
-      if (marca !== 'mimesa') expect(report.competidores.length).toBeGreaterThan(0);
+      expect(report.competidores.length).toBeGreaterThan(0);
       expect(ms).toBeLessThan(30_000);
     });
   }
+  it.skipIf(!fs.existsSync(path.join(PRIVADA, 'data_papelon/papelon_2026_11.xlsx')))('lee las visualizaciones de noviembre (Papelón)', () => {
+    const report = parseReport(sheetsFromXlsx(fs.readFileSync(path.join(PRIVADA, 'data_papelon/papelon_2026_11.xlsx'))));
+    const nov = report.meses.find((m) => m.mes === 11);
+    expect(nov).toMatchObject({ seguidores: 35073, variacionSeguidores: 632, visualizacionesPosts: 1020, visualizacionesTotales: 20394 });
+  });
 });

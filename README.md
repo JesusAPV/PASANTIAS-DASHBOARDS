@@ -1,15 +1,12 @@
 # Centro de Control Analítico · Milímetro de Segundo
 
-Plataforma web que centraliza los reportes mensuales de **Instagram Analytics** de las marcas:
+Plataforma web que centraliza los reportes mensuales de **Instagram Analytics** del cliente
+**Montalbán** y sus marcas **Papelón, Gella y Dulfit**.
 
-| Cliente | Marcas |
-|---|---|
-| Montalbán | Papelón, Gella, Dulfit |
-| MiMesa | MiMesa |
-| Sherwin Williams | Sherwin-Williams |
-
-Reemplaza a los tres dashboards PHP independientes (`MIMESA-local`, `MONTALBAN-local`, `SHERWIN`)
-por un único sistema con base de datos relacional, carga de archivos por lotes y control de acceso por roles.
+Reemplaza al dashboard PHP `MONTALBAN-local NOV` por un sistema con base de datos relacional,
+carga de archivos por lotes y control de acceso por roles. Cada mes tiene su propio libro Excel y su
+propio contenido manual (notas, ubicaciones, conclusiones, recomendaciones, contenido destacado y Ads),
+y cualquier mes puede exportarse como reporte PDF.
 
 ---
 
@@ -119,7 +116,7 @@ pnpm --filter server exec prisma generate
 pnpm --filter server exec prisma migrate deploy
 ```
 
-Resultado esperado: `All migrations have been successfully applied.` (se crean 20 tablas).
+Resultado esperado: `All migrations have been successfully applied.` (se crean 19 tablas).
 Si la base de datos ya estaba creada, el mensaje es `No pending migrations to apply.`
 
 ### 3.4 Cargar datos iniciales (clientes, marcas y usuarios)
@@ -131,22 +128,23 @@ pnpm --filter server seed
 Resultado esperado:
 
 ```
-Marcas: MiMesa > MiMesa | Montalbán > Papelón | Montalbán > Gella | Montalbán > Dulfit | Sherwin Williams > Sherwin-Williams
-Usuarios: admin (ADMINISTRADOR) | gerente (GERENTE) | montalban (CLIENTE) | mimesa (CLIENTE) | sherwin (CLIENTE)
+Marcas: Montalbán > Papelón | Montalbán > Gella | Montalbán > Dulfit
+Usuarios: admin (ADMINISTRADOR) | gerente (GERENTE) | montalban (CLIENTE)
 ```
 
-### 3.5 (Recomendado) Migrar los datos reales de los dashboards PHP
+### 3.5 (Recomendado) Migrar los datos reales del dashboard PHP
 
-Importa los 5 Excel de agosto 2026, notas, conclusiones, ubicaciones, publicaciones destacadas con
-sus imágenes y comunicaciones internas desde las carpetas `MIMESA-local`, `MONTALBAN-local` y `SHERWIN`.
+Importa los libros mensuales (`montalban_private/data_<marca>/<marca>_AAAA_MM.xlsx`, julio a
+noviembre 2026) y, por período, las notas, conclusiones, recomendaciones, ubicaciones, publicaciones
+destacadas y anuncios con sus imágenes desde `montalban_private/dashboard.json`. Los archivos del
+proyecto PHP **solo se leen**. Se puede ejecutar varias veces: omite los libros ya cargados y el
+contenido repetido.
 
-Requiere que esas tres carpetas estén **al mismo nivel que `dashboard-app/`**:
+Requiere que la carpeta esté **al mismo nivel que `dashboard-app/`**:
 
 ```
 dasboard/
-├── MIMESA-local/
-├── MONTALBAN-local/
-├── SHERWIN/
+├── MONTALBAN-local NOV/
 └── dashboard-app/   ← este proyecto
 ```
 
@@ -157,11 +155,13 @@ pnpm --filter server migrar-legado
 Resultado esperado (resumido):
 
 ```
-== Papelón          Excel: Agosto 2026, 66 filas en ~900 ms   Notas: 12   Contenidos: 5 (5 con imagen)
-== Gella            Excel: Agosto 2026, 73 filas ...
-== Dulfit           Excel: Agosto 2026, 61 filas ...
-== MiMesa           Excel: Agosto 2026, 32 filas ...          Comunicaciones: 8
-== Sherwin-Williams Excel: Agosto 2026, 75 filas ...
+== Papelón
+  papelon_2026_07.xlsx: Julio 2026, 54 filas en ~900 ms
+  ...
+  papelon_2026_11.xlsx: Noviembre 2026, 108 filas en ~700 ms
+  2026-09: 5 países, 5 ciudades, 15 notas, 1 textos, 6 contenidos nuevos, 0 anuncios nuevos
+== Gella
+  ...
 ```
 
 > Si se omite este paso, el sistema arranca vacío y los datos se cargan desde la pantalla
@@ -196,9 +196,7 @@ Para detener: `Ctrl + C` en la terminal.
 |---|---|---|---|
 | `admin` | `Admin12345!` | **Administrador** | Ve todas las marcas, edita todo el contenido, carga archivos, gestiona usuarios |
 | `gerente` | `Gerente12345!` | **Gerente** | Ve todas las marcas y el historial de cargas. **No edita** |
-| `montalban` | `Cliente12345!` | **Cliente** | Solo ve Papelón, Gella y Dulfit. **No edita** |
-| `mimesa` | `Cliente12345!` | **Cliente** | Solo ve MiMesa. **No edita** |
-| `sherwin` | `Cliente12345!` | **Cliente** | Solo ve Sherwin-Williams. **No edita** |
+| `montalban` | `Cliente12345!` | **Cliente** | Ve Papelón, Gella y Dulfit. **No edita** |
 
 > Son credenciales de prueba. Para uso real, cambiarlas desde **Usuarios > icono de llave**.
 
@@ -227,15 +225,13 @@ Los valores numéricos corresponden a los datos migrados en el paso 3.5.
 
 | # | Acción | Resultado esperado |
 |---|---|---|
-| 2.1 | En el menú lateral, elegir **Papelón** | Logo de Papelón, colores verde/amarillo. Resumen: **34.355 seguidores, −130 en Agosto, meta 37.000** |
-| 2.2 | Elegir **Gella** | Colores rosado/vino. **19.481 seguidores** |
-| 2.3 | Elegir **Dulfit** | Colores turquesa. **16.643 seguidores** |
-| 2.4 | Elegir **MiMesa** | Colores azul/verde. **30.460 seguidores**. Aparece la sección *Comunicaciones internas* y **no** aparece *Competencia* |
-| 2.5 | Elegir **Sherwin-Williams** | Colores azul. **12.401 seguidores, variación +81** |
-| 2.6 | Recorrer todas las secciones del menú (Resumen, Guía, Estado, Contenido destacado, Demografía, Ubicación, Interacciones, Publicaciones, Atracción y Engagement, Reels, Historias, Competencia, Conclusiones) | Cada una muestra gráficos/tablas sin errores |
-| 2.7 | En **Estado de la cuenta** | Tabla *Histórico del año* con los meses enero–agosto |
-| 2.8 | Cambiar el selector **Período** (arriba a la derecha) a otro mes | Los indicadores cambian a ese mes |
-| 2.9 | En **Competencia** (Papelón) | Barras de Nestea, Lipton, El Trapiche, Papelón (resaltado) y Tang |
+| 2.1 | En el menú lateral, elegir **Papelón** | Logo de Papelón, colores verde/amarillo. Período *Noviembre 2026*. Resumen: **35.073 seguidores, +632 en Noviembre**, *Reproducciones totales* **20.394** |
+| 2.2 | Elegir **Gella** | Colores rosado/vino. **26.284 seguidores** |
+| 2.3 | Elegir **Dulfit** | Colores turquesa. **18.110 seguidores** |
+| 2.4 | Recorrer todas las secciones del menú (Resumen, Guía, Estado, Contenido destacado, Demografía, Ubicación, Interacciones, Publicaciones, Atracción y Engagement, Reels, Ads, Historias, Competencia, Conclusiones, Recomendaciones, Exportar PDF) | Cada una muestra gráficos/tablas sin errores |
+| 2.5 | En **Estado de la cuenta** | Tabla *Histórico del año* con los meses enero–noviembre |
+| 2.6 | Cambiar el selector **Período** a *Septiembre 2026* | Los indicadores cambian (Papelón: 34.311 seguidores) y aparecen las notas, ubicaciones y conclusiones de septiembre |
+| 2.7 | En **Competencia** (Papelón) | Barras de Nestea, Lipton, El Trapiche, Papelón (resaltado) y Tang |
 
 ### Prueba 3 · Edición de contenido (como `admin`)
 
@@ -248,7 +244,10 @@ Los valores numéricos corresponden a los datos migrados en el paso 3.5.
 | 3.5 | En **Contenido destacado**, *Registrar publicación*: fecha, imagen JPG/PNG y métricas, *Crear* | Aparece la tarjeta con la imagen y los indicadores |
 | 3.6 | Pulsar el icono de ampliar en una imagen | Se abre la imagen en grande |
 | 3.7 | *Eliminar* esa publicación y confirmar | La tarjeta desaparece |
-| 3.8 | En MiMesa > **Comunicaciones internas**, *Agregar* (tema y formato) | La fila aparece en la tabla; también puede editarse y eliminarse |
+| 3.8 | En **Ads**, *Registrar anuncio* con fecha de noviembre, imagen y los 7 indicadores | Aparece la tarjeta del anuncio; también puede editarse y eliminarse |
+| 3.9 | Intentar registrar contenido o un anuncio con fecha de diciembre | Rechazo: la fecha debe pertenecer a un mes con archivo cargado |
+| 3.10 | Escribir una nota en noviembre, cambiar el período a octubre | La nota no aparece en octubre: el contenido manual es por mes |
+| 3.11 | En **Exportar PDF**, elegir *Septiembre 2026* y pulsar *Descargar reporte* | Se abre el diálogo de impresión con el reporte completo (portada, secciones, notas, contenido destacado y Ads); guardar como PDF |
 
 ### Prueba 4 · Carga de archivos (como `admin`)
 
@@ -256,10 +255,10 @@ Menú lateral > **Administración > Cargar archivos**.
 
 | # | Acción | Resultado esperado |
 |---|---|---|
-| 4.1 | Marca **Gella**, año **2026**, seleccionar `MONTALBAN-local/MONTALBAN-local/montalban_private/gella.xlsx` y pulsar *Procesar archivo* | Mensaje verde *"Carga completada: Agosto (2026-08-01)"*, ~73 registros en **menos de 2 segundos** |
+| 4.1 | Marca **Gella**, año **2026**, seleccionar `MONTALBAN-local NOV/montalban_private/data_gella/gella_2026_11.xlsx` y pulsar *Procesar archivo* | Mensaje verde *"Carga completada: Noviembre (2026-11-01)"*, ~113 registros en **menos de 2 segundos** |
 | 4.2 | Repetir la misma carga | Termina bien y **no duplica** datos (los indicadores del dashboard siguen iguales) |
 | 4.3 | Subir un archivo inválido: cualquier archivo renombrado a `prueba.csv` | Mensaje rojo con el motivo del rechazo; **no se guarda nada** |
-| 4.4 | Subir el Excel de otra marca con una hoja eliminada (abrir una copia en Excel, borrar la hoja *Seguidores*, guardar) | Rechazo: *"El archivo no cumple la estructura esperada."* con el detalle *Falta la hoja obligatoria "Seguidores".* |
+| 4.4 | Subir el Excel de una marca con una hoja eliminada (abrir una copia en Excel, borrar la hoja *Seguidores*, guardar) | Rechazo: *"El archivo no cumple la estructura esperada."* con el detalle *Falta la hoja obligatoria "Seguidores".* |
 | 4.5 | Revisar la tabla **Historial de cargas** | Aparecen todas las cargas con estado COMPLETADA o RECHAZADA, filas, duración y usuario |
 | 4.6 | (Opcional) Carga por CSV: desde Excel, *Guardar como > CSV* cada hoja con su nombre exacto (`Seguidores.csv`, `Totales.csv`, …) y subir todos juntos | Mismo resultado que con el XLSX |
 
@@ -279,12 +278,11 @@ Menú lateral > **Administración > Usuarios**.
 
 | # | Usuario | Acción | Resultado esperado |
 |---|---|---|---|
-| 6.1 | `gerente` | Recorrer marcas | Ve las 5 marcas; las notas aparecen **solo lectura**; no hay botones Editar/Eliminar |
+| 6.1 | `gerente` | Recorrer marcas | Ve las 3 marcas; las notas aparecen **solo lectura**; no hay botones Editar/Eliminar |
 | 6.2 | `gerente` | Menú Administración | Solo aparece **Historial de cargas** |
 | 6.3 | `gerente` | Escribir http://localhost:5173/admin/usuarios | Redirige a su dashboard |
-| 6.4 | `sherwin` | Menú lateral | Solo aparece **Sherwin-Williams**; no hay menú Administración |
-| 6.5 | `sherwin` | Escribir http://localhost:5173/marcas/papelon | Redirige a Sherwin-Williams |
-| 6.6 | `montalban` | Menú lateral | Solo Papelón, Gella y Dulfit |
+| 6.4 | `montalban` | Menú lateral | Papelón, Gella y Dulfit; no hay menú Administración |
+| 6.5 | `montalban` | Escribir http://localhost:5173/admin/cargas | Redirige a su dashboard |
 
 ### Prueba 7 · Sincronización entre usuarios
 
@@ -314,8 +312,8 @@ El sistema lee los libros mensuales exportados de Metricool.
 | Hoja | Contenido |
 |---|---|
 | `Detalles IG` | Detalle por publicación del mes |
-| `Totales` | Totales y celda **CURRENT MONTH** (define el mes del reporte) |
-| `Seguidores` | Seguidores por mes, variación, publicaciones y **Meta** |
+| `Totales` | Celda **CURRENT MONTH** (define el mes del reporte) y fila de totales con *Visualizaciones POSTS* y *Visualizaciones Totales* |
+| `Seguidores` | Seguidores por mes, variación y publicaciones |
 | `Sexo y edad` | Porcentajes por género y rango de edad |
 | `Interacciones SIN ADS` | Me gusta, comentarios, compartidos, guardados, reposteos, alcance |
 | `Métricas SIN ADS` | Impresiones, visitas al perfil, engagement, alcance y reproducciones de Reels |
@@ -329,7 +327,10 @@ El sistema lee los libros mensuales exportados de Metricool.
 **Reglas de validación:**
 - Si falta una hoja obligatoria, cambió un encabezado clave o no se identifica el mes, **se rechaza todo el archivo**.
 - El **año** no viene en el libro: se indica al cargar.
-- Se guardan todos los meses desde enero hasta el mes vigente.
+- Se recomienda **un libro por mes** (nombre sugerido `marca_AAAA_MM.xlsx`). Cada libro es la fuente de
+  **su mes vigente**; los meses anteriores que trae solo se guardan si todavía no existen (así un libro
+  posterior no sobrescribe las cifras ya cargadas con el libro propio de ese mes).
+- El selector de período lista solo los meses que tienen un libro cargado.
 - Volver a cargar el mismo mes **actualiza** los datos, no los duplica.
 - Cada carga queda registrada (archivo, tamaño, estado, filas, duración, usuario) y el archivo original
   se conserva en `server/storage/reports/`.
@@ -342,9 +343,10 @@ El sistema lee los libros mensuales exportados de Metricool.
 pnpm test
 ```
 
-Ejecuta 22 pruebas: el lector de archivos contra los 5 libros reales de los proyectos PHP (verifica mes,
-seguidores, demografía, competidores y que cada archivo se procese en menos de 30 segundos) y el
-interpretador de formatos numéricos. Resultado esperado: `Tests  22 passed (22)`.
+Ejecuta 33 pruebas: el lector de archivos contra los 15 libros mensuales reales de Montalbán (julio a
+noviembre; verifica mes, seguidores, visualizaciones, demografía, competidores y que cada archivo se
+procese en menos de 30 segundos) y el interpretador de formatos numéricos.
+Resultado esperado: `Tests  33 passed (33)`.
 
 Con el sistema corriendo, este comando imprime un resumen por marca para contrastar cifras:
 
@@ -353,11 +355,9 @@ pnpm --filter server verificar
 ```
 
 ```
-MiMesa            Agosto 2026  seg= 30460 var=  473 meta=30000 ...
-Papelón           Agosto 2026  seg= 34355 var= -130 meta=37000 ...
-Gella             Agosto 2026  seg= 19481 var=  688 meta=25000 ...
-Dulfit            Agosto 2026  seg= 16643 var=   68 meta=30000 ...
-Sherwin-Williams  Agosto 2026  seg= 12401 var=   81 meta=30000 ...
+Papelón           Noviembre 2026 seg= 35073 var=  632 ...
+Gella             Noviembre 2026 seg= 26284 var= 6285 ...
+Dulfit            Noviembre 2026 seg= 18110 var=   14 ...
 ```
 
 ---
@@ -372,7 +372,7 @@ Ejecutar desde `dashboard-app/`:
 | `pnpm test` | Pruebas automáticas |
 | `pnpm build` | Compila el frontend para producción (`client/dist`) |
 | `pnpm --filter server seed` | Vuelve a crear clientes, marcas y usuarios iniciales |
-| `pnpm --filter server migrar-legado` | Importa los datos de los dashboards PHP |
+| `pnpm --filter server migrar-legado` | Importa los datos de `MONTALBAN-local NOV` (libros mensuales y contenido por período) |
 | `pnpm --filter server verificar` | Resumen de cifras por marca (con la API corriendo) |
 | `pnpm --filter server prisma:studio` | Abre una interfaz web para ver las tablas de la base de datos |
 | `pnpm --filter server exec prisma migrate reset` | **Borra** la base de datos y la recrea con el seed (pide confirmación) |
@@ -394,7 +394,7 @@ Ejecutar desde `dashboard-app/`:
 | `Error: listen EADDRINUSE :::3000` o el puerto 5173 ocupado | Ya hay otra instancia corriendo | Cerrar la otra terminal o cambiar `PORT` |
 | El frontend carga pero todo da error de conexión | La API no está corriendo | Revisar la terminal de `pnpm dev`; probar http://localhost:3000/api/health |
 | `pnpm` muestra *"Ignored build scripts"* | Aviso normal de pnpm | Se puede ignorar |
-| `migrar-legado` dice *"Excel no encontrado"* | Las carpetas PHP no están al lado de `dashboard-app/` | Ver estructura en el paso 3.5 |
+| `migrar-legado` dice *"No se encontró …montalban_private"* | `MONTALBAN-local NOV/` no está al lado de `dashboard-app/` | Ver estructura en el paso 3.5 |
 
 ---
 
@@ -406,11 +406,11 @@ dashboard-app/
 ├── server/                    API · Node.js + Express + Prisma (JavaScript)
 │   ├── .env.example           plantilla de configuración
 │   ├── prisma/
-│   │   ├── schema.prisma      modelo de datos (20 tablas)
+│   │   ├── schema.prisma      modelo de datos (19 tablas)
 │   │   ├── migrations/        historial de cambios de la base de datos
 │   │   └── seed.js            datos iniciales: clientes, marcas, usuarios
 │   ├── scripts/
-│   │   ├── migrar-legado.js   importa los datos de los dashboards PHP
+│   │   ├── migrar-legado.js   importa los datos de MONTALBAN-local NOV
 │   │   └── verificar-api.js   resumen de cifras por marca
 │   ├── src/
 │   │   ├── index.js / app.js  arranque del servidor y rutas
@@ -431,9 +431,9 @@ dashboard-app/
     │   ├── stores/            estado global (sesión y dashboard)
     │   ├── api/               cliente HTTP
     │   ├── layouts/           menú lateral y encabezado
-    │   ├── pages/             Login, Dashboard, Cargas, Usuarios
-    │   ├── sections/          14 secciones del tablero
-    │   ├── components/ui/     tarjetas, gráficos y notas reutilizables
+    │   ├── pages/             Login, Dashboard, Reporte (PDF), Cargas, Usuarios
+    │   ├── sections/          16 secciones del tablero (index.js las registra)
+    │   ├── components/ui/     tarjetas, gráficos, notas, catálogo manual y galería del reporte
     │   └── styles/            estilos heredados + ajustes de Quasar
     └── public/                logos de marcas e íconos
 ```
@@ -459,7 +459,7 @@ API Express (:3000) ── JWT en cookie HttpOnly ── middleware de roles
 | Organización | `clientes`, `marcas` |
 | Acceso | `usuarios`, `usuarios_marcas`, `sesiones` |
 | Métricas (desde archivos) | `cuentas`, `metricas_cuenta`, `demografia_cuenta`, `publicaciones`, `metricas_publicacion`, `competidores`, `metricas_competidor` |
-| Contenido editorial | `notas`, `textos_editoriales`, `ubicaciones`, `contenidos_manuales`, `comunicaciones` |
+| Contenido editorial (por período) | `notas`, `textos_editoriales`, `ubicaciones` (con columna `periodo`), `contenidos_manuales` y `anuncios` (la fecha define el mes) |
 | Trazabilidad | `cargas_archivo`, `auditoria` |
 
 Las métricas tienen restricción de unicidad por **marca + período**, lo que impide registros duplicados

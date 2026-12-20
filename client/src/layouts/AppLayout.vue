@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore, ROL_LABEL } from '../stores/auth.js';
 import { seccionesDeMarca } from '../lib/secciones.js';
+import { aplicarTema } from '../lib/tema.js';
 import SessionIdleDialog from '../components/SessionIdleDialog.vue';
 
 const props = defineProps({
@@ -21,19 +22,7 @@ const seccionActiva = computed(() => route.query.sec ?? secciones.value[0]?.id ?
 const logo = computed(() => props.marca?.logoUrl ?? '/img/milimetro-icon.png');
 const logoCliente = computed(() => (props.marca?.cliente.clave === 'montalban' ? '/img/montalban-icon.png' : '/img/milimetro-icon.png'));
 
-/** Aplica la paleta de la marca activa con data-brand + variables CSS. */
-watch(() => props.marca, (marca) => {
-  const root = document.documentElement;
-  const vars = ['--navy', '--navy2', '--orange', '--orange2', '--brand-soft', '--brand-border', '--gender-male'];
-  vars.forEach((v) => root.style.removeProperty(v));
-  for (let i = 1; i <= 12; i += 1) root.style.removeProperty(`--brand-color-${i}`);
-  if (!marca) { delete root.dataset.brand; return; }
-  root.dataset.brand = marca.clave;
-  const t = marca.tema ?? {};
-  const map = { '--navy': t.primary, '--navy2': t.secondary, '--orange': t.accent, '--orange2': t.accent2, '--brand-soft': t.soft, '--brand-border': t.border, '--gender-male': t.genderMale };
-  for (const [k, v] of Object.entries(map)) if (v) root.style.setProperty(k, v);
-  (t.palette ?? []).forEach((c, i) => root.style.setProperty(`--brand-color-${i + 1}`, c));
-}, { immediate: true });
+watch(() => props.marca, aplicarTema, { immediate: true });
 
 function irASeccion(id) {
   router.replace({ query: { ...route.query, sec: id } });

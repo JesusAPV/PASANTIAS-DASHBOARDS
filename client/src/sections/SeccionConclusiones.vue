@@ -1,46 +1,61 @@
 <script setup>
-import { ref, watch, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { useDashboardStore } from '../stores/dashboard.js';
 import SectionHeading from '../components/ui/SectionHeading.vue';
 
-defineProps({ data: { type: Object, required: true } });
+const props = defineProps({ data: { type: Object, required: true }, seccion: { type: String, default: 'conclusiones' }, reporte: { type: Boolean, default: false } });
 const store = useDashboardStore();
 
-const BLOQUES = [
-  { clave: 'conclusiones', titulo: 'Conclusiones generales', subtitulo: 'Texto editorial del cierre mensual.' },
-  { clave: 'recomendaciones', titulo: 'Recomendaciones', subtitulo: 'Próximas acciones sugeridas al cliente.' },
-];
+const BLOQUES = {
+  conclusiones: { titulo: 'Conclusiones generales', subtitulo: 'Texto editorial del cierre mensual.' },
+  recomendaciones: { titulo: 'Recomendaciones', subtitulo: 'Próximas acciones sugeridas al cliente.' },
+};
+const clave = computed(() => (BLOQUES[props.seccion] ? props.seccion : 'conclusiones'));
+const bloque = computed(() => BLOQUES[clave.value]);
 
-const textos = ref(Object.fromEntries(BLOQUES.map((b) => [b.clave, store.textos[b.clave] ?? ''])));
-const estados = ref({});
-const dirty = {};
-const timers = {};
+const texto = ref(store.textos[clave.value] ?? '');
+const estado = ref('');
+let pendiente = null;
+let timer;
 
-watch(() => store.textos, (t) => { for (const b of BLOQUES) if (!dirty[b.clave]) textos.value[b.clave] = t[b.clave] ?? ''; }, { deep: true });
+watch(() => store.textos[clave.value], (t) => { if (!pendiente) texto.value = t ?? ''; });
 
-function onInput(clave, value) {
-  textos.value[clave] = value;
-  dirty[clave] = true;
-  estados.value[clave] = 'Guardando…';
-  window.clearTimeout(timers[clave]);
-  timers[clave] = window.setTimeout(async () => {
-    try { await store.guardarTexto(clave, value); dirty[clave] = false; estados.value[clave] = 'Guardado'; }
-    catch (e) { estados.value[clave] = e.message; }
-  }, 800);
+async function guardar() {
+  const { value, ref: destino, clave: k } = pendiente;
+  try {
+    await store.guardarTexto(k, value, destino);
+    if (pendiente?.value === value) pendiente = null;
+    estado.value = 'Guardado';
+  } catch (e) {
+    estado.value = e.message;
+  }
 }
-onBeforeUnmount(() => Object.values(timers).forEach((t) => window.clearTimeout(t)));
+function onInput(value) {
+  texto.value = value;
+  pendiente = { value, clave: clave.value, ref: pendiente?.ref ?? store.ref() };
+  estado.value = 'Guardando…';
+  window.clearTimeout(timer);
+  timer = window.setTimeout(guardar, 800);
+}
+onBeforeUnmount(() => {
+  window.clearTimeout(timer);
+  if (pendiente) guardar();
+});
 </script>
 
 <template>
-  <template v-for="(b, i) in BLOQUES" :key="b.clave">
-    <div v-if="i" class="section-gap" />
-    <SectionHeading :title="b.titulo" :subtitle="b.subtitulo" :source="store.editable ? 'Autoguardado del Administrador' : 'Contenido publicado'" />
+  <template v-if="store.editable">
+    <SectionHeading :title="bloque.titulo" :subtitle="bloque.subtitulo" source="Autoguardado del Administrador" />
     <div class="card editorial-card">
-      <textarea
-        class="editorial-text" :value="textos[b.clave]" :readonly="!store.editable"
-        :placeholder="store.editable ? 'Escribe el texto editorial…' : 'Sin contenido publicado.'" @input="onInput(b.clave, $event.target.value)"
-      />
-      <span class="copy-state" aria-live="polite">{{ estados[b.clave] ?? '' }}</span>
+      <textarea class="editorial-text" :value="texto" placeholder="Escribe el texto editorial…" @input="onInput($event.target.value)" />
+      <span class="copy-state" aria-live="polite">{{ estado }}</span>
+    </div>
+  </template>
+  <template v-else-if="texto.trim() || !reporte">
+    <SectionHeading :title="bloque.titulo" :subtitle="bloque.subtitulo" source="Contenido publicado" />
+    <div class="card editorial-card">
+      <p v-if="texto.trim()" class="editorial-text-readonly">{{ texto }}</p>
+      <p v-else class="narrative">Sin contenido publicado para este período.</p>
     </div>
   </template>
 </template>

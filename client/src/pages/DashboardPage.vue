@@ -5,16 +5,7 @@ import { useAuthStore } from '../stores/auth.js';
 import { useDashboardStore } from '../stores/dashboard.js';
 import { seccionesDeMarca } from '../lib/secciones.js';
 import AppLayout from '../layouts/AppLayout.vue';
-import SeccionResumen from '../sections/SeccionResumen.vue';
-import SeccionGlosario from '../sections/SeccionGlosario.vue';
-import SeccionEstado from '../sections/SeccionEstado.vue';
-import SeccionDestacadas from '../sections/SeccionDestacadas.vue';
-import SeccionDemografia from '../sections/SeccionDemografia.vue';
-import SeccionUbicacion from '../sections/SeccionUbicacion.vue';
-import SeccionMetricas from '../sections/SeccionMetricas.vue';
-import SeccionCompetencia from '../sections/SeccionCompetencia.vue';
-import SeccionComunicaciones from '../sections/SeccionComunicaciones.vue';
-import SeccionConclusiones from '../sections/SeccionConclusiones.vue';
+import { vistaDeSeccion } from '../sections/index.js';
 
 const auth = useAuthStore();
 const store = useDashboardStore();
@@ -44,12 +35,7 @@ onBeforeUnmount(() => store.cerrar());
 const opcionesPeriodo = computed(() => (data.value?.periodos ?? []).map((p) => ({ label: p.label, value: p.key })));
 function cambiarPeriodo(key) { router.replace({ query: { ...route.query, periodo: key } }); }
 
-const COMPONENTES = {
-  resumen: SeccionResumen, glosario: SeccionGlosario, estado: SeccionEstado, destacadas: SeccionDestacadas,
-  demografia: SeccionDemografia, ubicacion: SeccionUbicacion, competencia: SeccionCompetencia,
-  comunicaciones: SeccionComunicaciones, conclusiones: SeccionConclusiones,
-};
-const componente = computed(() => COMPONENTES[sec.value] ?? SeccionMetricas);
+const vista = computed(() => vistaDeSeccion(sec.value, data.value));
 </script>
 
 <template>
@@ -68,7 +54,7 @@ const componente = computed(() => COMPONENTES[sec.value] ?? SeccionMetricas);
       {{ auth.puedeEditar ? 'Carga el archivo mensual desde "Cargar archivos".' : 'El administrador aún no ha cargado el reporte.' }}
     </div>
     <section v-else-if="data" class="section active" :id="sec">
-      <component :is="componente" :data="data" :seccion="sec" />
+      <component :is="vista.component" :key="`${sec}@${data.periodo?.key}`" v-bind="vista.props" />
     </section>
   </AppLayout>
   <AppLayout v-else title="Sin marcas asignadas" subtitle="Contacta al administrador.">

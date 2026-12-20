@@ -1,11 +1,15 @@
 <script setup>
 import SectionHeading from '../components/ui/SectionHeading.vue';
 
+defineProps({ data: { type: Object, default: null } });
+
 const ITEMS = [
   ['Seguidores', 'Número total de usuarios que siguen la cuenta.', 'group'],
+  ['Nuevos seguidores', 'Usuarios que comenzaron a seguir la cuenta como resultado del contenido o anuncio.', 'person_add'],
   ['Crecimiento', 'Seguidores ganados o perdidos durante el período.', 'trending_up'],
   ['Publicaciones', 'Contenido compartido en formato flat, video o Reel.', 'play_circle'],
   ['Impresiones', 'Número total de veces que el contenido es visto.', 'visibility'],
+  ['Visualizaciones', 'Cantidad de reproducciones o vistas registradas por una pieza de contenido.', 'smart_display'],
   ['Alcance', 'Cuentas únicas que vieron el contenido.', 'groups'],
   ['Guardados', 'Veces que los usuarios almacenaron las publicaciones.', 'bookmark'],
   ['Visitas al perfil', 'Cantidad de visitas recibidas por la cuenta.', 'person'],

@@ -1,135 +1,141 @@
 /**
- * Migra los datos de los tres proyectos PHP (MIMESA-local, MONTALBAN-local,
- * SHERWIN) a PostgreSQL: libros Excel, ubicaciones, notas, conclusiones,
- * publicaciones/historias destacadas con sus imágenes y comunicaciones.
+ * Migra los datos del proyecto PHP "MONTALBAN-local NOV" (Papelón, Gella,
+ * Dulfit) a PostgreSQL: libros mensuales (data_<marca>/<marca>_AAAA_MM.xlsx)
+ * y, por período, ubicaciones, notas, conclusiones, recomendaciones,
+ * publicaciones/historias destacadas y anuncios con sus imágenes.
  *
- * Uso: pnpm exec tsx scripts/migrar-legado.ts [rutaRaizLegado] [anio]
+ * Solo lee los archivos del proyecto PHP (dashboard.json no se modifica).
+ * Es idempotente: omite libros ya cargados (mismo hash) y contenidos repetidos.
+ *
+ * Uso: pnpm --filter server migrar-legado [rutaRaizLegado]
  */
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../src/config.js';
 import { prisma, ClaveTextoEditorial, TipoContenidoManual, TipoUbicacion } from '../src/lib/prisma.js';
 import { procesarCarga } from '../src/modules/ingesta/ingesta.service.js';
-import { guardarImagen } from '../src/modules/dashboard/editorial.service.js';
+import { guardarImagen, normalizarMetricas } from '../src/modules/dashboard/editorial.service.js';
 const RAIZ = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../..'));
-const ANIO = Number(process.argv[3] ?? 2026);
-const leerJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
-const montalbanJson = path.join(RAIZ, 'MONTALBAN-local/MONTALBAN-local/montalban_private/dashboard.json');
-const montalbanState = fs.existsSync(montalbanJson) ? leerJson(montalbanJson) : {};
-const FUENTES = [
-  ...['papelon', 'gella', 'dulfit'].map((m) => ({
-    marca: m,
-    excel: path.join(RAIZ, `MONTALBAN-local/MONTALBAN-local/montalban_private/${m}.xlsx`),
-    frontend: path.join(RAIZ, 'MONTALBAN-local/MONTALBAN-local/frontend'),
-    estado: () => montalbanState[m],
-  })),
-  {
-    marca: 'mimesa',
-    excel: path.join(RAIZ, 'MIMESA-local/MIMESA-local/mimesa_private/mimesa.xlsx'),
-    frontend: path.join(RAIZ, 'MIMESA-local/MIMESA-local/frontend'),
-    estado: () => {
-      const p = path.join(RAIZ, 'MIMESA-local/MIMESA-local/mimesa_private/dashboard.json');
-      return fs.existsSync(p) ? leerJson(p) : undefined;
-    },
-  },
-  {
-    marca: 'sherwin-williams',
-    excel: path.join(RAIZ, 'SHERWIN/SHERWIN/sherwin_private/sherwin.xlsx'),
-    frontend: path.join(RAIZ, 'SHERWIN/SHERWIN/frontend'),
-    estado: () => {
-      const p = path.join(RAIZ, 'SHERWIN/SHERWIN/sherwin_private/dashboard.json');
-      return fs.existsSync(p) ? leerJson(p) : undefined;
-    },
-  },
-];
-async function migrarMarca(fuente, adminId) {
-  const marca = await prisma.marca.findUnique({ where: { clave: fuente.marca } });
-  if (!marca) {
-    console.warn(`[${fuente.marca}] marca no encontrada en BD, omitida.`);
-    return;
-  }
-  console.log(`\n== ${marca.nombre}`);
-  // 1. Excel
-  if (fs.existsSync(fuente.excel)) {
-    const buffer = fs.readFileSync(fuente.excel);
+const PROYECTO = path.join(RAIZ, 'MONTALBAN-local NOV');
+const PRIVADA = path.join(PROYECTO, 'montalban_private');
+const FRONTEND = path.join(PROYECTO, 'frontend');
+const MARCAS = ['papelon', 'gella', 'dulfit'];
+const dashboardJson = path.join(PRIVADA, 'dashboard.json');
+const estado = fs.existsSync(dashboardJson) ? JSON.parse(fs.readFileSync(dashboardJson, 'utf8')) : {};
+const mismasMetricas = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+/** Ruta local de una imagen referenciada en dashboard.json (assets públicos o uploads privados). */
+function rutaImagen(relativa) {
+  if (/^assets\/img\/(papelon|gella|dulfit)\/[a-z]+\/[\w.-]+$/.test(relativa ?? '')) return path.join(FRONTEND, relativa);
+  if (/^uploads\/(papelon|gella|dulfit)\/\d{4}-\d{2}\/[\w-]+\.jpg$/.test(relativa ?? '')) return path.join(PRIVADA, relativa);
+  return null;
+}
+async function cargarLibros(marca, adminId) {
+  const dir = path.join(PRIVADA, `data_${marca.clave}`);
+  if (!fs.existsSync(dir)) return console.warn(`  Carpeta no encontrada: ${dir}`);
+  const patron = new RegExp(`^${marca.clave}_(20\\d{2})_(0[1-9]|1[0-2])\\.xlsx$`, 'i');
+  const libros = fs
+    .readdirSync(dir)
+    .filter((f) => patron.test(f))
+    .sort();
+  for (const archivo of libros) {
+    const [, anio, mes] = patron.exec(archivo);
+    const buffer = fs.readFileSync(path.join(dir, archivo));
+    const hash = crypto.createHash('sha256').update(buffer).digest('hex');
+    if (await prisma.cargaArchivo.findFirst({ where: { marcaId: marca.id, hashSha256: hash, estado: 'COMPLETADA' } })) {
+      console.log(`  ${archivo}: ya cargado, omitido`);
+      continue;
+    }
     const r = await procesarCarga({
       marcaId: marca.id,
-      anio: ANIO,
+      anio: Number(anio),
       usuarioId: adminId,
-      files: [{ originalname: path.basename(fuente.excel), buffer, size: buffer.length }],
+      files: [{ originalname: archivo, buffer, size: buffer.length }],
     });
-    console.log(`  Excel: ${r.mesActual} ${ANIO}, ${r.filasInsertadas} filas en ${r.duracionMs} ms`, r.advertencias.length ? r.advertencias : '');
-  } else {
-    console.warn(`  Excel no encontrado: ${fuente.excel}`);
+    const aviso = r.periodo.slice(0, 7) === `${anio}-${mes}` ? '' : ` (atención: el libro corresponde a ${r.mesActual})`;
+    console.log(`  ${archivo}: ${r.mesActual} ${anio}, ${r.filasInsertadas} filas en ${r.duracionMs} ms${aviso}`);
   }
-  const estado = fuente.estado();
-  if (!estado) {
-    console.warn('  Sin dashboard.json');
-    return;
-  }
-  const periodo = (await prisma.metricaCuenta.findFirst({ where: { cuenta: { marcaId: marca.id } }, orderBy: { periodo: 'desc' } }))?.periodo ?? null;
-  // 2. Ubicaciones
-  const locations = estado.locations ?? {};
+}
+async function migrarManual(marca, clave, scope) {
+  const periodo = new Date(`${clave}-01T00:00:00.000Z`);
+  const marcaId = marca.id;
+  const locations = scope.locations ?? {};
   for (const [tipo, filas] of [
     [TipoUbicacion.PAIS, locations.countries ?? []],
     [TipoUbicacion.CIUDAD, locations.cities ?? []],
   ]) {
-    await prisma.ubicacion.deleteMany({ where: { marcaId: marca.id, tipo } });
+    await prisma.ubicacion.deleteMany({ where: { marcaId, periodo, tipo } });
     if (filas.length)
-      await prisma.ubicacion.createMany({ data: filas.map((f, orden) => ({ marcaId: marca.id, tipo, nombre: f.location, porcentaje: f.percentage, orden })) });
+      await prisma.ubicacion.createMany({ data: filas.map((f, orden) => ({ marcaId, periodo, tipo, nombre: f.location, porcentaje: f.percentage, orden })) });
   }
-  console.log(`  Ubicaciones: ${locations.countries?.length ?? 0} países, ${locations.cities?.length ?? 0} ciudades`);
-  // 3. Notas y textos
   let notas = 0;
-  for (const [clave, texto] of Object.entries(estado.notes ?? {})) {
+  for (const [claveNota, texto] of Object.entries(scope.notes ?? {})) {
     if (!texto?.trim()) continue;
-    await prisma.nota.upsert({ where: { marcaId_clave: { marcaId: marca.id, clave } }, update: { texto }, create: { marcaId: marca.id, clave, texto } });
+    await prisma.nota.upsert({
+      where: { marcaId_periodo_clave: { marcaId, periodo, clave: claveNota } },
+      update: { texto },
+      create: { marcaId, periodo, clave: claveNota, texto },
+    });
     notas += 1;
   }
-  const copy = estado.copy ?? {};
-  for (const [k, clave] of [
+  for (const [k, claveTexto] of [
     ['conclusions', ClaveTextoEditorial.CONCLUSIONES],
     ['recommendations', ClaveTextoEditorial.RECOMENDACIONES],
   ]) {
-    if (!copy[k]?.trim()) continue;
+    const texto = scope.copy?.[k];
+    if (!texto?.trim()) continue;
     await prisma.textoEditorial.upsert({
-      where: { marcaId_clave: { marcaId: marca.id, clave } },
-      update: { texto: copy[k] },
-      create: { marcaId: marca.id, clave, texto: copy[k] },
+      where: { marcaId_periodo_clave: { marcaId, periodo, clave: claveTexto } },
+      update: { texto },
+      create: { marcaId, periodo, clave: claveTexto, texto },
     });
   }
-  console.log(`  Notas: ${notas}, textos: ${Object.values(copy).filter(Boolean).length}`);
-  // 4. Contenidos manuales con imagen
-  const contenidos = estado.content ?? [];
-  await prisma.contenidoManual.updateMany({ where: { marcaId: marca.id }, data: { deletedAt: new Date() } });
-  let conImagen = 0;
-  for (const c of contenidos) {
+  let contenidos = 0;
+  for (const c of scope.content ?? []) {
     const tipo = c.type === 'story' ? TipoContenidoManual.HISTORIA : TipoContenidoManual.PUBLICACION;
-    let imagenUrl = null;
-    const ruta = c.image ? path.join(fuente.frontend, c.image) : null;
-    if (ruta && fs.existsSync(ruta)) {
-      imagenUrl = await guardarImagen(marca.clave, tipo, fs.readFileSync(ruta));
-      conImagen += 1;
-    }
-    await prisma.contenidoManual.create({ data: { marcaId: marca.id, tipo, fecha: new Date(c.date), imagenUrl, metricas: c.metrics ?? {} } });
+    const fecha = new Date(`${c.date}T00:00:00.000Z`);
+    const metricas = normalizarMetricas(tipo, c.metrics ?? {});
+    const existentes = await prisma.contenidoManual.findMany({ where: { marcaId, tipo, fecha, deletedAt: null } });
+    if (existentes.some((e) => mismasMetricas(e.metricas, metricas))) continue;
+    const ruta = rutaImagen(c.image);
+    const imagenUrl = ruta && fs.existsSync(ruta) ? await guardarImagen(marca.clave, tipo, fs.readFileSync(ruta)) : null;
+    await prisma.contenidoManual.create({ data: { marcaId, tipo, fecha, imagenUrl, metricas } });
+    contenidos += 1;
   }
-  console.log(`  Contenidos: ${contenidos.length} (${conImagen} con imagen)`);
-  // 5. Comunicaciones (MIMESA)
-  const comunicaciones = estado.communications ?? [];
-  if (comunicaciones.length) {
-    await prisma.comunicacion.deleteMany({ where: { marcaId: marca.id } });
-    await prisma.comunicacion.createMany({ data: comunicaciones.map((c, orden) => ({ marcaId: marca.id, tema: c.topic, formato: c.format, periodo, orden })) });
-    console.log(`  Comunicaciones: ${comunicaciones.length}`);
+  let anuncios = 0;
+  for (const a of scope.ads ?? []) {
+    const fecha = new Date(`${a.date}T00:00:00.000Z`);
+    const metricas = normalizarMetricas('ANUNCIO', a.metrics ?? {});
+    const existentes = await prisma.anuncio.findMany({ where: { marcaId, fecha, deletedAt: null } });
+    if (existentes.some((e) => mismasMetricas(e.metricas, metricas))) continue;
+    const ruta = rutaImagen(a.image);
+    const imagenUrl = ruta && fs.existsSync(ruta) ? await guardarImagen(marca.clave, 'ANUNCIO', fs.readFileSync(ruta)) : null;
+    await prisma.anuncio.create({ data: { marcaId, fecha, imagenUrl, metricas } });
+    anuncios += 1;
   }
+  console.log(
+    `  ${clave}: ${locations.countries?.length ?? 0} países, ${locations.cities?.length ?? 0} ciudades, ${notas} notas, ` +
+      `${Object.values(scope.copy ?? {}).filter((t) => t?.trim()).length} textos, ${contenidos} contenidos nuevos, ${anuncios} anuncios nuevos`,
+  );
 }
 async function main() {
   fs.mkdirSync(config.uploadsDir, { recursive: true });
   fs.mkdirSync(config.reportsDir, { recursive: true });
   const admin = await prisma.usuario.findFirst({ where: { rol: 'ADMINISTRADOR' } });
   if (!admin) throw new Error('Ejecuta primero el seed: no existe un administrador.');
-  console.log(`Raíz del legado: ${RAIZ} | año: ${ANIO}`);
-  for (const fuente of FUENTES) await migrarMarca(fuente, admin.id);
+  if (!fs.existsSync(PRIVADA)) throw new Error(`No se encontró ${PRIVADA}`);
+  console.log(`Origen: ${PROYECTO}`);
+  for (const clave of MARCAS) {
+    const marca = await prisma.marca.findUnique({ where: { clave } });
+    if (!marca) {
+      console.warn(`[${clave}] marca no encontrada en BD, omitida.`);
+      continue;
+    }
+    console.log(`\n== ${marca.nombre}`);
+    await cargarLibros(marca, admin.id);
+    for (const [periodo, scope] of Object.entries(estado.brands?.[clave]?.periods ?? {})) await migrarManual(marca, periodo, scope);
+  }
 }
 main()
   .catch((error) => {

@@ -23,7 +23,7 @@ for (const marca of marcas) {
   console.log(
     `${marca.nombre.padEnd(17)} ${String(d.periodo?.label ?? '-').padEnd(12)} seg=${String(c.seguidores).padStart(6)} var=${String(c.variacion).padStart(5)} meta=${c.meta} posts=${c.publicaciones} eng=${c.engagement}` +
       ` | likes ${JSON.stringify(d.series.meGusta)} | hist=${d.historias.length} pubs=${d.publicaciones.length} comp=${d.competencia.seguidores.length}` +
-      ` | notas=${Object.keys(e.notas).length} contenidos=${e.contenidos.length} comms=${e.comunicaciones.length} paises=${e.ubicaciones.paises.length}`,
+      ` | notas=${Object.keys(e.notas).length} contenidos=${e.contenidos.length} paises=${e.ubicaciones.paises.length}`,
   );
 }
 export {};

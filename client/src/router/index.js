@@ -8,6 +8,7 @@ const routes = [
     return auth.marcas.length ? { name: 'marca', params: { clave: auth.marcas[0].clave } } : { name: 'login' };
   } },
   { path: '/marcas/:clave', name: 'marca', component: () => import('../pages/DashboardPage.vue') },
+  { path: '/marcas/:clave/reporte/:periodo(\\d{4}-\\d{2})', name: 'reporte', component: () => import('../pages/ReportePage.vue') },
   { path: '/admin/cargas', name: 'cargas', component: () => import('../pages/CargasPage.vue'), meta: { roles: ['ADMINISTRADOR'] } },
   { path: '/admin/historial', name: 'historial', component: () => import('../pages/CargasPage.vue'), props: { soloHistorial: true }, meta: { roles: ['ADMINISTRADOR', 'GERENTE'] } },
   { path: '/admin/usuarios', name: 'usuarios', component: () => import('../pages/UsuariosPage.vue'), meta: { roles: ['ADMINISTRADOR'] } },

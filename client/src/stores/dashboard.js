@@ -12,23 +12,35 @@ export const useDashboardStore = defineStore('dashboard', {
     data: null,
     cargando: false,
     error: '',
+    /** Vista de reporte imprimible: solo lectura y sin sondeo. */
+    modoReporte: false,
     _timer: null,
     _fallos: 0,
   }),
   getters: {
-    editable: () => useAuthStore().puedeEditar,
+    editable: (s) => !s.modoReporte && useAuthStore().puedeEditar,
     notas: (s) => s.data?.editorial?.notas ?? {},
     textos: (s) => s.data?.editorial?.textos ?? {},
     series: (s) => s.data?.series ?? { labels: [] },
+    periodoKey: (s) => s.data?.periodo?.key ?? null,
+    periodosKeys: (s) => (s.data?.periodos ?? []).map((p) => p.key),
+    /** Rango de fechas válido para contenido manual: del primer al último mes con archivo. */
+    rangoFechas() {
+      const keys = [...this.periodosKeys].sort();
+      if (!keys.length) return { min: undefined, max: undefined };
+      const [anio, mes] = keys.at(-1).split('-').map(Number);
+      return { min: `${keys[0]}-01`, max: `${keys.at(-1)}-${String(new Date(Date.UTC(anio, mes, 0)).getUTCDate()).padStart(2, '0')}` };
+    },
   },
   actions: {
-    async abrir(marcaId, periodo) {
+    async abrir(marcaId, periodo, { reporte = false } = {}) {
       const cambio = marcaId !== this.marcaId || periodo !== this.periodo;
       this.marcaId = marcaId;
       this.periodo = periodo ?? null;
+      this.modoReporte = reporte;
       if (cambio) this.data = null;
       await this.cargar();
-      this._programar();
+      if (!reporte) this._programar();
     },
     async cargar() {
       if (!this.marcaId) return;
@@ -68,40 +80,49 @@ export const useDashboardStore = defineStore('dashboard', {
       this._programar();
     },
 
-    // ---- edición editorial (solo Administrador) ----
-    async guardarNota(clave, texto) {
-      await api(`/dashboard/${this.marcaId}/notas/${clave}`, { method: 'PUT', body: { texto } });
-      if (this.data) this.data.editorial.notas[clave] = texto;
+    // ---- edición editorial (solo Administrador), siempre sobre un período ----
+    // `ref` captura marca y período al escribir, para que un guardado diferido
+    // no termine en otro mes si el usuario cambió de período entretanto.
+    ref() {
+      return { marcaId: this.marcaId, periodo: this.periodoKey };
     },
-    async guardarTexto(clave, texto) {
-      await api(`/dashboard/${this.marcaId}/textos/${clave}`, { method: 'PUT', body: { texto } });
-      if (this.data) this.data.editorial.textos[clave] = texto;
+    async guardarNota(clave, texto, ref = this.ref()) {
+      await api(`/dashboard/${ref.marcaId}/notas/${clave}`, { method: 'PUT', body: { periodo: ref.periodo, texto } });
+      if (this.data && this.marcaId === ref.marcaId && this.periodoKey === ref.periodo) this.data.editorial.notas[clave] = texto;
+    },
+    async guardarTexto(clave, texto, ref = this.ref()) {
+      await api(`/dashboard/${ref.marcaId}/textos/${clave}`, { method: 'PUT', body: { periodo: ref.periodo, texto } });
+      if (this.data && this.marcaId === ref.marcaId && this.periodoKey === ref.periodo) this.data.editorial.textos[clave] = texto;
     },
     async guardarUbicaciones(tipo, filas) {
-      await api(`/dashboard/${this.marcaId}/ubicaciones`, { method: 'PUT', body: { tipo, filas } });
+      await api(`/dashboard/${this.marcaId}/ubicaciones`, { method: 'PUT', body: { periodo: this.periodoKey, tipo, filas } });
       await this.cargar();
     },
-    async guardarComunicacion(item) {
-      const body = { tema: item.tema, formato: item.formato, periodo: this.data?.periodo ? `${this.data.periodo.key}-01` : null };
-      await api(item.id ? `/dashboard/${this.marcaId}/comunicaciones/${item.id}` : `/dashboard/${this.marcaId}/comunicaciones`, { method: item.id ? 'PUT' : 'POST', body });
-      await this.cargar();
-    },
-    async eliminarComunicacion(id) {
-      await api(`/dashboard/${this.marcaId}/comunicaciones/${id}`, { method: 'DELETE' });
-      await this.cargar();
-    },
-    async guardarContenido(form) {
+    async _guardarManual(recurso, form) {
       const fd = new FormData();
-      fd.append('tipo', form.tipo);
+      if (form.tipo) fd.append('tipo', form.tipo);
       fd.append('fecha', form.fecha);
       fd.append('metricas', JSON.stringify(form.metricas));
       if (form.imagen) fd.append('imagen', form.imagen);
-      await api(form.id ? `/dashboard/${this.marcaId}/contenidos/${form.id}` : `/dashboard/${this.marcaId}/contenidos`, { method: form.id ? 'PUT' : 'POST', body: fd });
+      const base = `/dashboard/${this.marcaId}/${recurso}`;
+      await api(form.id ? `${base}/${form.id}` : base, { method: form.id ? 'PUT' : 'POST', body: fd });
       await this.cargar();
     },
-    async eliminarContenido(id) {
-      await api(`/dashboard/${this.marcaId}/contenidos/${id}`, { method: 'DELETE' });
+    async _eliminarManual(recurso, id) {
+      await api(`/dashboard/${this.marcaId}/${recurso}/${id}`, { method: 'DELETE' });
       await this.cargar();
+    },
+    guardarContenido(form) {
+      return this._guardarManual('contenidos', form);
+    },
+    eliminarContenido(id) {
+      return this._eliminarManual('contenidos', id);
+    },
+    guardarAnuncio(form) {
+      return this._guardarManual('anuncios', form);
+    },
+    eliminarAnuncio(id) {
+      return this._eliminarManual('anuncios', id);
     },
   },
 });

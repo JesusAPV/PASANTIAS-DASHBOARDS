@@ -16,8 +16,8 @@ const DEFINICIONES = {
     ],
   },
   publicaciones: {
-    title: 'Métricas generales de las publicaciones', subtitle: 'Impresiones y alcance.', source: 'Métricas SIN ADS · archivo', grid: 'grid g2',
-    cards: [['Impresiones', 'impresionesPosts', 'publicaciones.impressions'], ['Alcance', 'alcancePosts', 'publicaciones.reach']],
+    title: 'Métricas generales de las publicaciones', subtitle: 'Rendimiento de visualizaciones y alcance de los posts.', source: 'Métricas Posts SIN ADS · archivo', grid: 'grid g2',
+    cards: [['Total de visualizaciones', 'visualizacionesPosts', 'publicaciones.impressions'], ['Alcance', 'alcancePosts', 'publicaciones.reach']],
   },
   'atraccion-engagement': {
     title: 'Atracción y Engagement', subtitle: 'Visitas al perfil y engagement.', source: 'Métricas SIN ADS · archivo', grid: 'grid g2',

@@ -22,16 +22,15 @@ const columnas = [
 </script>
 
 <template>
-  <SectionHeading title="Estado de la cuenta" subtitle="Seguidores, crecimiento y cumplimiento de la meta." source="Seguidores · archivo" />
-  <div class="grid g3">
+  <SectionHeading title="Estado de la cuenta" subtitle="Seguidores y crecimiento mensual." source="Seguidores · archivo" />
+  <div class="grid g2">
     <KpiCard label="Seguidores actuales" :value="formatNumber(c.seguidores)" :foot="data.periodo?.label ?? ''" />
     <KpiCard label="Variación mensual" :value="formatSigned(variacion)" :foot="variacion >= 0 ? 'Crecimiento neto' : 'Variación neta'" />
-    <KpiCard label="Meta" :value="formatNumber(c.meta)" foot="Objetivo configurado" />
   </div>
   <div class="card section-gap">
     <h3>Evolución reciente</h3>
     <BarSvg :values="data.series.seguidores" :labels="data.series.labels" title="Evolución de seguidores" />
-    <ChartNote note-key="estado.evolucion" />
+    <ChartNote note-key="estado.seguidores" />
   </div>
   <div v-if="data.historico.length > 3" class="card section-gap">
     <h3>Histórico del año</h3>

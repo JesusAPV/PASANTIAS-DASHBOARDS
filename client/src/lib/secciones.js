@@ -9,14 +9,23 @@ export const SECCIONES = [
   { id: 'publicaciones', label: 'Publicaciones', icon: 'article' },
   { id: 'atraccion-engagement', label: 'Atracción y Engagement', icon: 'trending_up' },
   { id: 'reels', label: 'Reels', icon: 'movie' },
+  { id: 'ads', label: 'Ads', icon: 'campaign' },
   { id: 'historias', label: 'Historias', icon: 'history_toggle_off' },
   { id: 'competencia', label: 'Competencia', icon: 'leaderboard' },
-  { id: 'comunicaciones', label: 'Comunicaciones internas', icon: 'campaign' },
   { id: 'conclusiones', label: 'Conclusiones', icon: 'fact_check' },
+  { id: 'recomendaciones', label: 'Recomendaciones', icon: 'tips_and_updates' },
+  { id: 'exportar', label: 'Exportar PDF', icon: 'picture_as_pdf' },
 ];
 
 export function seccionesDeMarca(habilitadas) {
-  if (!habilitadas?.length) return SECCIONES.filter((s) => !['competencia', 'comunicaciones'].includes(s.id));
+  if (!habilitadas?.length) return SECCIONES.filter((s) => s.id !== 'competencia');
   const set = new Set(habilitadas);
   return SECCIONES.filter((s) => set.has(s.id));
+}
+
+/** Etiqueta "Noviembre 2026" a partir de "2026-11". */
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+export function etiquetaPeriodo(key) {
+  const [anio, mes] = String(key ?? '').split('-').map(Number);
+  return MESES[mes - 1] ? `${MESES[mes - 1]} ${anio}` : String(key ?? '');
 }

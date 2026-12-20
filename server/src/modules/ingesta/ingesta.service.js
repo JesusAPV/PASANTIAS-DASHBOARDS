@@ -65,12 +65,14 @@ export async function procesarCarga(params) {
       update: {},
       create: { marcaId: marca.id, network: RedSocial.INSTAGRAM },
     });
+    // Cada libro es la fuente del mes vigente; los meses anteriores solo se
+    // completan si faltan (su propio libro mensual es el que manda).
     for (const m of report.meses) {
       const { mes, ...valores } = m;
       const data = clean({ ...valores, engagement: valores.engagement });
       await tx.metricaCuenta.upsert({
         where: { cuentaId_periodo_granularidad: { cuentaId: cuenta.id, periodo: periodoDate(params.anio, mes), granularidad: Granularidad.MENSUAL } },
-        update: { ...data, deletedAt: null },
+        update: mes === report.mesActual ? { ...data, deletedAt: null } : {},
         create: { cuentaId: cuenta.id, periodo: periodoDate(params.anio, mes), granularidad: Granularidad.MENSUAL, ...data },
       });
       filas += 1;
@@ -104,7 +106,7 @@ export async function procesarCarga(params) {
         const { mes, ...valores } = m;
         await tx.metricaCompetidor.upsert({
           where: { competidorId_periodo: { competidorId: competidor.id, periodo: periodoDate(params.anio, mes) } },
-          update: clean(valores),
+          update: mes === report.mesActual ? clean(valores) : {},
           create: { competidorId: competidor.id, periodo: periodoDate(params.anio, mes), ...clean(valores) },
         });
         filas += 1;

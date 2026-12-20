@@ -139,7 +139,7 @@ function parseMeses(sheets, mesActual) {
     const tieneDatos = Object.entries(item).some(([k, v]) => k !== 'mes' && v !== undefined);
     if (tieneDatos) result.push(item);
   }
-  // Variación de seguidores derivada cuando la celda viene vacía (caso Sherwin).
+  // Variación de seguidores derivada cuando la celda viene vacía.
   for (let idx = 1; idx < result.length; idx += 1) {
     const actual = result[idx];
     const previo = result[idx - 1];
@@ -148,6 +148,15 @@ function parseMeses(sheets, mesActual) {
     }
   }
   return result;
+}
+/** Visualizaciones del mes vigente: fila de encabezados de "Totales" y la fila de valores siguiente. */
+function parseVisualizaciones(sheets) {
+  const rows = hoja(sheets, 'Totales') ?? [];
+  const header = rows.findIndex((row) => row?.some((c) => normalizar(c) === 'visualizaciones totales'));
+  if (header < 0) return {};
+  const columna = (nombre) => rows[header].findIndex((c) => normalizar(c) === nombre);
+  const valor = (nombre) => (columna(nombre) >= 0 ? num(rows[header + 1]?.[columna(nombre)]) : undefined);
+  return { visualizacionesPosts: valor('visualizaciones posts'), visualizacionesTotales: valor('visualizaciones totales') };
 }
 function parseDemografia(sheets) {
   const rows = hoja(sheets, 'Sexo y edad');
@@ -266,6 +275,7 @@ export function parseReport(sheets) {
   if (!actual || actual.seguidores === undefined) {
     throw new ParseError(`No existe la fila de ${MESES[mesActual - 1]} con seguidores en la hoja "Seguidores".`);
   }
+  Object.assign(actual, parseVisualizaciones(sheets));
   const seguidoresRows = hoja(sheets, 'Seguidores');
   const metaRow = seguidoresRows.find((row) => normalizar(row?.[0]) === 'meta');
   const metaSeguidores = num(metaRow?.[1]);

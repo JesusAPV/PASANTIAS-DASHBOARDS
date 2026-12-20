@@ -70,5 +70,5 @@ async function guardar(t) {
       </template>
     </div>
   </div>
-  <div class="card section-gap"><h3>Lectura</h3><ChartNote note-key="ubicacion.lectura" /></div>
+  <div v-if="store.editable || store.notas['ubicacion.concentracion']" class="card section-gap"><h3>Lectura</h3><ChartNote note-key="ubicacion.concentracion" /></div>
 </template>

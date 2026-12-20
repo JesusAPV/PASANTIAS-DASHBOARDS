@@ -78,10 +78,10 @@ enum EstadoCarga {
 // Organización: clientes y marcas
 // ---------------------------------------------------------------------------
 
-/// Cliente de la agencia (Montalbán, MiMesa, Sherwin Williams).
+/// Cliente de la agencia (Montalbán).
 model Cliente {
   id        String    @id @default(uuid()) @db.Uuid
-  clave     String    @unique // montalban, mimesa, sherwin
+  clave     String    @unique // montalban
   nombre    String
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -93,17 +93,17 @@ model Cliente {
   @@map("clientes")
 }
 
-/// Marca analizada (Papelón, Gella, Dulfit, MiMesa, Sherwin Williams).
+/// Marca analizada (Papelón, Gella, Dulfit).
 model Marca {
   id          String    @id @default(uuid()) @db.Uuid
   clienteId   String    @map("cliente_fk") @db.Uuid
-  clave       String    @unique // papelon, gella, dulfit, mimesa, sherwin-williams
+  clave       String    @unique // papelon, gella, dulfit
   nombre      String
   metricoolId Int?      @map("metricool_id")
   logoUrl     String?   @map("logo_url")
   /// Paleta y opciones visuales: { primary, secondary, accent, ... }
   tema        Json?
-  /// Secciones del dashboard habilitadas (competencia, comunicaciones, ...)
+  /// Secciones del dashboard habilitadas (competencia, conclusiones, ...)
   secciones   Json?
   metaSeguidores Int?   @map("meta_seguidores")
   /// Nombres alternativos con los que aparece en la hoja Competidores
@@ -120,8 +120,8 @@ model Marca {
   ubicaciones       Ubicacion[]
   notas             Nota[]
   textosEditoriales TextoEditorial[]
-  comunicaciones    Comunicacion[]
   contenidosManuales ContenidoManual[]
+  anuncios          Anuncio[]
   cargasArchivo     CargaArchivo[]
   usuariosMarcas    UsuarioMarca[]
 
@@ -236,6 +236,10 @@ model MetricaCuenta {
   engagement       Decimal? @db.Decimal(8, 4)
   alcanceReels     Int?     @map("alcance_reels")
   reproduccionesReels Int?  @map("reproducciones_reels")
+
+  // Totales (solo el mes vigente de cada libro)
+  visualizacionesPosts   Int? @map("visualizaciones_posts")
+  visualizacionesTotales Int? @map("visualizaciones_totales")
 
   // Métricas ST (historias)
   impresionesHistorias Int? @map("impresiones_historias")
@@ -360,10 +364,11 @@ model MetricaCompetidor {
 // Contenido editorial administrado desde el dashboard
 // ---------------------------------------------------------------------------
 
-/// Países y ciudades con porcentaje de audiencia.
+/// Países y ciudades con porcentaje de audiencia en un período.
 model Ubicacion {
   id         String        @id @default(uuid()) @db.Uuid
   marcaId    String        @map("marca_fk") @db.Uuid
+  periodo    DateTime      @db.Date
   tipo       TipoUbicacion
   nombre     String
   porcentaje Decimal       @db.Decimal(6, 2)
@@ -373,14 +378,15 @@ model Ubicacion {
 
   marca Marca @relation(fields: [marcaId], references: [id], onDelete: Cascade)
 
-  @@unique([marcaId, tipo, nombre])
+  @@unique([marcaId, periodo, tipo, nombre])
   @@map("ubicaciones")
 }
 
-/// Nota de análisis asociada a un gráfico (clave p.ej. "interacciones.likes").
+/// Nota de análisis asociada a un gráfico (clave p.ej. "interacciones.likes") en un período.
 model Nota {
   id        String   @id @default(uuid()) @db.Uuid
   marcaId   String   @map("marca_fk") @db.Uuid
+  periodo   DateTime @db.Date
   clave     String
   texto     String
   createdAt DateTime @default(now()) @map("created_at")
@@ -388,7 +394,7 @@ model Nota {
 
   marca Marca @relation(fields: [marcaId], references: [id], onDelete: Cascade)
 
-  @@unique([marcaId, clave])
+  @@unique([marcaId, periodo, clave])
   @@map("notas")
 }
 
@@ -396,6 +402,7 @@ model Nota {
 model TextoEditorial {
   id        String              @id @default(uuid()) @db.Uuid
   marcaId   String              @map("marca_fk") @db.Uuid
+  periodo   DateTime            @db.Date
   clave     ClaveTextoEditorial
   texto     String
   createdAt DateTime            @default(now()) @map("created_at")
@@ -403,25 +410,8 @@ model TextoEditorial {
 
   marca Marca @relation(fields: [marcaId], references: [id], onDelete: Cascade)
 
-  @@unique([marcaId, clave])
+  @@unique([marcaId, periodo, clave])
   @@map("textos_editoriales")
-}
-
-/// Comunicaciones internas (sección exclusiva de MiMesa).
-model Comunicacion {
-  id        String    @id @default(uuid()) @db.Uuid
-  marcaId   String    @map("marca_fk") @db.Uuid
-  tema      String // p.ej. "Día de la inocuidad"
-  formato   String // p.ej. "4 mailing + 4 stories"
-  periodo   DateTime? @db.Date // mes al que pertenece
-  orden     Int       @default(0)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
-
-  marca Marca @relation(fields: [marcaId], references: [id], onDelete: Cascade)
-
-  @@map("comunicaciones")
 }
 
 /// Publicaciones e historias destacadas registradas manualmente por el
@@ -443,6 +433,24 @@ model ContenidoManual {
 
   @@index([marcaId, tipo, fecha])
   @@map("contenidos_manuales")
+}
+
+/// Anuncios (Ads) registrados manualmente; la fecha determina su período.
+model Anuncio {
+  id        String    @id @default(uuid()) @db.Uuid
+  marcaId   String    @map("marca_fk") @db.Uuid
+  fecha     DateTime  @db.Date
+  imagenUrl String?   @map("imagen_url")
+  /// views, reach, likes, saves, shares, comments, followers
+  metricas  Json
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  marca Marca @relation(fields: [marcaId], references: [id], onDelete: Cascade)
+
+  @@index([marcaId, fecha])
+  @@map("anuncios")
 }
 
 // ---------------------------------------------------------------------------

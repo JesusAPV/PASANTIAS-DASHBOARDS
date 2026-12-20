@@ -1,0 +1,190 @@
+/* === Reporte mensual imprimible (Exportar PDF), adaptado de report.css de MONTALBAN-local NOV === */
+@page {
+    size: Letter portrait;
+    margin: 12mm;
+}
+
+* {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.report-body {
+    min-height: 100vh;
+    background: #e9edf1;
+}
+
+.report-actions {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    border-bottom: 1px solid var(--line);
+}
+
+.report-document {
+    width: min(216mm, calc(100% - 32px));
+    margin: 24px auto;
+    background: #ffffff;
+}
+
+.report-cover {
+    min-height: 245mm;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 16px;
+    text-align: center;
+    padding: 20mm;
+    background: var(--view-background, #ffffff);
+    break-after: page;
+}
+
+.report-cover-logo {
+    width: auto;
+    max-width: 68mm;
+    max-height: 38mm;
+    object-fit: contain;
+}
+
+.report-cover h1 {
+    margin: 0;
+    color: var(--navy);
+    font-size: 30px;
+}
+
+.report-cover p {
+    margin: 0;
+    color: var(--muted);
+    font-weight: 700;
+}
+
+.report-document .section {
+    display: block !important;
+    min-height: 245mm;
+    padding: 8mm;
+    break-after: page;
+}
+
+.report-document .section:empty {
+    display: none !important;
+}
+
+.report-document .section-title,
+.report-document .card,
+.report-document .kpi,
+.report-document svg,
+.report-document table {
+    break-inside: avoid;
+}
+
+.report-document .chart-note,
+.report-document .chart-note-readonly,
+.report-document .chart-note p,
+.report-document .editorial-card,
+.report-document .editorial-text-readonly {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    break-inside: auto !important;
+}
+
+.report-document .card:has(.chart-note),
+.report-document .editorial-card {
+    overflow: visible !important;
+    break-inside: auto !important;
+}
+
+.report-document .card {
+    box-shadow: none;
+    border: 1px solid var(--line);
+}
+
+.report-content-page {
+    min-height: 228mm;
+    break-after: page;
+}
+
+.report-content-page:last-child {
+    break-after: auto;
+}
+
+.report-content-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8mm;
+}
+
+.report-content-card {
+    display: grid;
+    gap: 8px;
+    break-inside: avoid;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px;
+}
+
+.report-content-image {
+    height: 62mm;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 9px;
+    background: #f5f7f9;
+}
+
+.report-content-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.report-ads .report-content-image {
+    height: 45mm;
+}
+
+.report-ads .content-metric {
+    padding: 4px 6px;
+}
+
+.report-content-card .content-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.report-content-card .content-metric {
+    min-height: 0;
+    padding: 6px;
+}
+
+.report-content-card .content-metric-copy span {
+    display: block;
+    font-size: 8px;
+}
+
+@media print {
+    .report-actions {
+        display: none !important;
+    }
+
+    .report-body,
+    .report-document {
+        width: auto;
+        margin: 0;
+        background: #ffffff;
+    }
+}
+
+@media screen and (max-width: 760px) {
+    .report-content-grid {
+        grid-template-columns: 1fr;
+    }
+}
